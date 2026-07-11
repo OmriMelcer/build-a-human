@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>בונים בן אדם — BUILD-A-HUMAN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ SCREEN: COVER ============ -->
+<div id="screen-cover" class="stage screen active">
+  <div class="cover-content">
+    <h1 class="cover-title">בונים בן אדם</h1>
+    <p class="cover-flavor">יצירת יצור אנושי — 100 נקודות, אפס אחריות</p>
+    <button id="start-btn" class="btn-arcade">START</button>
+  </div>
+</div>
+
+<!-- ============ SCREEN: BUILDER ============ -->
+<div id="screen-builder" class="stage screen">
+  <header class="builder-header">
+    <h1 class="builder-title">בונים בן אדם</h1>
+    <p class="builder-subtitle">גרסה 1.0 — יצור אנושי חדש</p>
+  </header>
+
+  <div class="builder-layout">
+
+    <div class="hero-column">
+      <div class="hero-frame">
+        <img id="hero-image" src="assets/hero.png" alt="אדם בבנייה">
+        <p class="hero-caption">LOADING SOUL…</p>
+      </div>
+      <div id="ovr-badge" class="badge ovr-badge">
+        <span class="badge-label">אנושיות</span>
+        <span id="ovr-value" class="badge-value">40</span>
+      </div>
+    </div>
+
+    <div class="main-column">
+      <div id="budget-badge" class="badge budget-badge">
+        <span id="budget-value" class="badge-value">70</span>
+        <span class="badge-label">נותרו נק'</span>
+      </div>
+
+      <div class="attr-list">
+
+        <div class="attr-row" data-attr="anxiety">
+          <button class="stepper-minus" type="button" aria-label="הפחת חרדה">−</button>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">חרדה</span>
+          <button class="stepper-plus" type="button" aria-label="הוסף חרדה">+</button>
+        </div>
+
+        <div class="attr-row" data-attr="charisma">
+          <button class="stepper-minus" type="button" aria-label="הפחת כריזמה">−</button>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">כריזמה</span>
+          <button class="stepper-plus" type="button" aria-label="הוסף כריזמה">+</button>
+        </div>
+
+        <div class="attr-row" data-attr="commonSense">
+          <button class="stepper-minus" type="button" aria-label="הפחת היגיון בריא">−</button>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">היגיון בריא</span>
+          <button class="stepper-plus" type="button" aria-label="הוסף היגיון בריא">+</button>
+        </div>
+
+        <div class="attr-row" data-attr="ego">
+          <button class="stepper-minus" type="button" aria-label="הפחת אגו">−</button>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">אגו</span>
+          <button class="stepper-plus" type="button" aria-label="הוסף אגו">+</button>
+        </div>
+
+        <div class="attr-row" data-attr="chill">
+          <button class="stepper-minus" type="button" aria-label="הפחת צ'יל">−</button>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">צ'יל</span>
+          <button class="stepper-plus" type="button" aria-label="הוסף צ'יל">+</button>
+        </div>
+
+        <div class="attr-row" data-attr="mainChar">
+          <button class="stepper-minus" type="button" aria-label="הפחת אנרגיית דמות ראשית">−</button>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">אנרגיית דמות ראשית</span>
+          <button class="stepper-plus" type="button" aria-label="הוסף אנרגיית דמות ראשית">+</button>
+        </div>
+
+      </div>
+
+      <p id="hype-line" class="hype-line">חלקו 70 נקודות. אין לחץ. (יש לחץ.)</p>
+
+      <button id="confirm-btn" class="btn-arcade confirm-btn" type="button" disabled>לחצו ליצירת האדם</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============ SCREEN: RESULT ============ -->
+<div id="screen-result" class="stage screen">
+  <div class="result-card">
+
+    <div class="result-portrait-column">
+      <div id="result-ovr" class="result-ovr-badge">40</div>
+      <img id="result-portrait" class="result-portrait" alt="דיוקן התוצאה">
+    </div>
+
+    <div class="result-info-column">
+      <h2 id="result-title" class="result-title"></h2>
+      <p id="result-copy" class="result-copy"></p>
+
+      <div id="result-bars" class="attr-list">
+        <div class="attr-row readonly" data-attr="anxiety">
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">חרדה</span>
+        </div>
+        <div class="attr-row readonly" data-attr="charisma">
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">כריזמה</span>
+        </div>
+        <div class="attr-row readonly" data-attr="commonSense">
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">היגיון בריא</span>
+        </div>
+        <div class="attr-row readonly" data-attr="ego">
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">אגו</span>
+        </div>
+        <div class="attr-row readonly" data-attr="chill">
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">צ'יל</span>
+        </div>
+        <div class="attr-row readonly" data-attr="mainChar">
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="attr-value">5</span>
+          <span class="attr-label">אנרגיית דמות ראשית</span>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button id="again-btn" class="btn-arcade" type="button">שוב</button>
+        <button id="share-btn" class="btn-arcade btn-secondary" type="button">שיתוף</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
