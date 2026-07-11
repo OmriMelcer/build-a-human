@@ -146,7 +146,8 @@ h1, h2, h3, p {
   padding: 64px;
 }
 
-#screen-cover .cover-logo {
+#screen-cover .cover-logo,
+#screen-cover .cover-title {
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 96px;
@@ -237,7 +238,8 @@ h1, h2, h3, p {
   letter-spacing: 0.5px;
 }
 
-#screen-builder .builder-body {
+#screen-builder .builder-body,
+#screen-builder .builder-layout {
   flex: 1;
   display: flex;
   flex-direction: row;
@@ -404,6 +406,7 @@ h1, h2, h3, p {
    Attribute rows
    ------------------------------------------------------------------------- */
 #attr-rows,
+.attr-list,
 #result-bars {
   display: flex;
   flex-direction: column;
