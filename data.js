@@ -4,13 +4,26 @@
 
 // ATTRIBUTES: the six life attributes, in spec §3 table order (top to bottom in the DOM).
 // key matches the .attr-row[data-attr] value used throughout the markup.
+//
+// max=40 (not the original spec's 20): with a fixed 100-point budget spent
+// across exactly 6 attributes (avg ~16.7 each), a cap of 20 left almost no
+// headroom above the average, forcing nearly every valid full-spend board
+// to sit 4-6 attributes near the cap simultaneously. That made the G combo
+// (charisma>=15 AND ego>=15) fire on ~69% of random valid boards (measured)
+// and made the OVR formula (calibrated for a 0-20 range) swing wildly.
+// Raising the cap to 40 keeps the same 100-point budget/narrative but gives
+// attributes real room to be genuinely low OR genuinely high, so single-
+// dominant builds (results A-F) become naturally reachable and G becomes a
+// deliberate high-investment combo instead of an accident. See RESULTS'
+// rule.threshold values below and app.js's humanityScore(), both rescaled
+// to match.
 const ATTRIBUTES = [
-  { key: "anxiety", label: "חרדה", baseline: 5, max: 20 },
-  { key: "charisma", label: "כריזמה", baseline: 5, max: 20 },
-  { key: "commonSense", label: "היגיון בריא", baseline: 5, max: 20 },
-  { key: "ego", label: "אגו", baseline: 5, max: 20 },
-  { key: "chill", label: "צ'יל", baseline: 5, max: 20 },
-  { key: "mainChar", label: "אנרגיית דמות ראשית", baseline: 5, max: 20 },
+  { key: "anxiety", label: "חרדה", baseline: 5, max: 40 },
+  { key: "charisma", label: "כריזמה", baseline: 5, max: 40 },
+  { key: "commonSense", label: "היגיון בריא", baseline: 5, max: 40 },
+  { key: "ego", label: "אגו", baseline: 5, max: 40 },
+  { key: "chill", label: "צ'יל", baseline: 5, max: 40 },
+  { key: "mainChar", label: "יכולות חברתיות", baseline: 5, max: 40 },
 ];
 
 // RESULTS: the 8 famous-person archetypes from spec §4.
@@ -71,14 +84,14 @@ const RESULTS = [
     portrait: "politician.png",
     title: "בנית: כוכב־על אבל בעייתי",
     copy: "שילוב מסוכן: כולם אוהבים אותך ואתה יודע את זה. תוביל מהפכה או תשרוף אימפריה — כנראה את שניהם, בשידור חי. אגדה. תזהירו את המבוגרים האחראים.",
-    rule: { kind: "combo", attrs: ["charisma", "ego"], threshold: 15 },
+    rule: { kind: "combo", attrs: ["charisma", "ego"], threshold: 25 },
   },
   {
     id: "H",
     portrait: "average.png",
     title: "בנית: אדם מאוזן להחריד",
     copy: "לא הצטיינת בכלום ולא נכשלת בכלום. אתה הממוצע המושלם, האדם שסקרים חולמים עליו. משעמם? נורא. יציב? להפליא. ברוך הבא לחיים נחמדים לגמרי.",
-    rule: { kind: "balanced", threshold: 15 },
+    rule: { kind: "balanced", spreadMax: 10 },
   },
 ];
 

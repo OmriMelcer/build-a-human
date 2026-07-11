@@ -36,15 +36,31 @@
   // ---------------------------------------------------------------------
   // Derived values
   // ---------------------------------------------------------------------
+  var ATTR_MAX_BY_KEY = {};
+  ATTRIBUTES.forEach(function (a) {
+    ATTR_MAX_BY_KEY[a.key] = a.max;
+  });
+
+  // The formula's coefficients (40 base, +1 per point, ego halved) were
+  // calibrated for the original 0-20 attribute range, targeting a ~20-90
+  // OVR spread (spec §5.3). Attribute max is now 40 (see data.js comment
+  // on ATTRIBUTES for why), so each value is normalized back down to a
+  // 0-20 equivalent before the original formula runs — this keeps the OVR
+  // number in its designed range and its per-click movement predictable,
+  // independent of whatever cap the point-budget balance actually needs.
+  function normalized(key) {
+    return (state[key] / ATTR_MAX_BY_KEY[key]) * 20;
+  }
+
   function humanityScore() {
     return Math.floor(
       40 +
-        state.charisma +
-        state.commonSense +
-        state.chill +
-        state.mainChar -
-        state.anxiety -
-        state.ego / 2
+        normalized("charisma") +
+        normalized("commonSense") +
+        normalized("chill") +
+        normalized("mainChar") -
+        normalized("anxiety") -
+        normalized("ego") / 2
     );
   }
 
@@ -52,48 +68,34 @@
   // Result selection — generic against RESULTS[].rule, per spec precedence:
   // 1. balanced (H)  2. combo (G)  3. dominant (A-F) with tie-break order.
   //
-  // BUG FIX NOTES (found during Wave 3 QA, see screenshots/README context):
+  // BALANCE HISTORY:
   //
-  // (a) H's original rule ("no attribute >= 15") is mathematically IMPOSSIBLE
-  //     to reach: with budget=100 spent exactly across 6 attrs (step 5, cap
-  //     20), the maximum attribute value is ALWAYS exactly 20 for every one
-  //     of the 126 valid full allocations (proof: 6 attrs * max-under-15 of
-  //     10 = 60 < 100, and even allowing 15 the four highest-priority attrs
-  //     would all have to sit at exactly 15, which itself always trips combo
-  //     G). H is redefined here as "spread between the highest and lowest
-  //     attribute is small (<=5)" — the closest a fully-spent board can ever
-  //     get to "balanced", and now genuinely reachable. H is also checked
-  //     BEFORE combo G (spec listed G first, but G's charisma/ego>=15 check
-  //     swallows nearly every tight-spread board too, making H unreachable
-  //     under G-first ordering; checking H first fixes that without
-  //     meaningfully changing when G fires — G is still about a *specific*
-  //     charisma+ego spike, not overall spread).
+  // (a) H is checked before combo G (spec listed G first, but G's
+  //     charisma/ego threshold check swallows nearly every tight-spread
+  //     board too when checked first, making H unreachable; checking H
+  //     first fixes that without meaningfully changing when G fires — G is
+  //     about a *specific* charisma+ego spike, not overall spread). H's
+  //     match condition is "spread between highest and lowest attribute is
+  //     small" (rule.spreadMax, currently 10 out of a 0-40 range — see
+  //     data.js's ATTRIBUTES comment for why the range is 0-40).
   //
-  // (b) Deeper issue: because sum is fixed at exactly 100, EVERY valid full
-  //     allocation has at least two attributes tied at the maximum value
-  //     (proved exhaustively — zero of the 126 valid boards have a unique
-  //     max). A tie-break using only a fixed global priority order can
-  //     therefore make at most 5 of the 6 single-attribute results (A-F)
-  //     reachable: whichever attribute sits last in the priority order can
-  //     mathematically never win, because every time it's at the max it's
-  //     tied with something ranked above it. With the documented order
-  //     (anxiety > ego > mainChar > charisma > commonSense > chill),
-  //     commonSense (E) and chill (F) are the two low-priority attributes,
-  //     and testing confirms they are BOTH permanently unreachable together
-  //     under a pure fixed-order tie-break, regardless of how the order is
-  //     rearranged (exhaustively verified: any single fixed order locks out
-  //     exactly 2 of 6, and G/H eat further into the reachable set).
+  // (b) Under the original cap of 20, a fixed 100-point budget across 6
+  //     attributes forced nearly every valid full-spend board to have
+  //     several attributes tied at the max simultaneously (measured: ~69%
+  //     of random valid boards satisfied combo G by accident, and 2 of the
+  //     6 dominant results were provably unreachable under any fixed
+  //     tie-break order). Raising the cap to 40 (data.js) fixed the root
+  //     cause — attributes now have real headroom to be uniquely highest —
+  //     but exact ties are still possible by choice, so the tie-break below
+  //     is kept as a deterministic fallback:
   //
-  //     Fix: track `lastIncreasedKey`, the attribute most recently bumped
-  //     with '+'. When there's a tie at the max value, the last-increased
-  //     attribute wins IF it's part of the tied group (this is the natural
-  //     reading of "which stat did the player just push to define this
-  //     build" and puts the player in control of which of several tied
-  //     dominant traits gets picked). If the last-increased attribute is
-  //     NOT part of the tied group (e.g. player's last click was a '−', or
-  //     they haven't touched the tied attributes most recently), fall back
-  //     to the documented fixed priority order exactly as specified. This
-  //     fallback path is what the console precedence test (Wave 3 QA)
+  //     Track `lastIncreasedKey`, the attribute most recently bumped with
+  //     '+'. When there's a tie at the max value, the last-increased
+  //     attribute wins IF it's part of the tied group (puts the player in
+  //     control of which of several tied dominant traits gets picked). If
+  //     the last-increased attribute is NOT part of the tied group, fall
+  //     back to the documented fixed priority order exactly as specified.
+  //     This fallback path is what the console precedence test (Wave 3 QA)
   //     exercises directly, since crafted state objects have no click
   //     history.
   // ---------------------------------------------------------------------
@@ -122,7 +124,7 @@
         if (s[a.key] > max) max = s[a.key];
         if (s[a.key] < min) min = s[a.key];
       });
-      return max - min <= 5;
+      return max - min <= r.rule.spreadMax;
     });
     if (balanced) return balanced;
 
