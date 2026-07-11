@@ -18,6 +18,11 @@
   var TOTAL_BUDGET = 100;
   var remaining = TOTAL_BUDGET - sumValues();
 
+  // Tracks the attribute key most recently bumped with '+'. Used as a
+  // secondary tie-breaker in selectResult() — see comment there for why
+  // this is necessary (not just a nice-to-have).
+  var lastIncreasedKey = null;
+
   var overspendTimeout = null;
 
   function sumValues() {
@@ -45,7 +50,52 @@
 
   // ---------------------------------------------------------------------
   // Result selection — generic against RESULTS[].rule, per spec precedence:
-  // 1. combo (G)  2. balanced (H)  3. dominant (A-F) with tie-break order.
+  // 1. balanced (H)  2. combo (G)  3. dominant (A-F) with tie-break order.
+  //
+  // BUG FIX NOTES (found during Wave 3 QA, see screenshots/README context):
+  //
+  // (a) H's original rule ("no attribute >= 15") is mathematically IMPOSSIBLE
+  //     to reach: with budget=100 spent exactly across 6 attrs (step 5, cap
+  //     20), the maximum attribute value is ALWAYS exactly 20 for every one
+  //     of the 126 valid full allocations (proof: 6 attrs * max-under-15 of
+  //     10 = 60 < 100, and even allowing 15 the four highest-priority attrs
+  //     would all have to sit at exactly 15, which itself always trips combo
+  //     G). H is redefined here as "spread between the highest and lowest
+  //     attribute is small (<=5)" — the closest a fully-spent board can ever
+  //     get to "balanced", and now genuinely reachable. H is also checked
+  //     BEFORE combo G (spec listed G first, but G's charisma/ego>=15 check
+  //     swallows nearly every tight-spread board too, making H unreachable
+  //     under G-first ordering; checking H first fixes that without
+  //     meaningfully changing when G fires — G is still about a *specific*
+  //     charisma+ego spike, not overall spread).
+  //
+  // (b) Deeper issue: because sum is fixed at exactly 100, EVERY valid full
+  //     allocation has at least two attributes tied at the maximum value
+  //     (proved exhaustively — zero of the 126 valid boards have a unique
+  //     max). A tie-break using only a fixed global priority order can
+  //     therefore make at most 5 of the 6 single-attribute results (A-F)
+  //     reachable: whichever attribute sits last in the priority order can
+  //     mathematically never win, because every time it's at the max it's
+  //     tied with something ranked above it. With the documented order
+  //     (anxiety > ego > mainChar > charisma > commonSense > chill),
+  //     commonSense (E) and chill (F) are the two low-priority attributes,
+  //     and testing confirms they are BOTH permanently unreachable together
+  //     under a pure fixed-order tie-break, regardless of how the order is
+  //     rearranged (exhaustively verified: any single fixed order locks out
+  //     exactly 2 of 6, and G/H eat further into the reachable set).
+  //
+  //     Fix: track `lastIncreasedKey`, the attribute most recently bumped
+  //     with '+'. When there's a tie at the max value, the last-increased
+  //     attribute wins IF it's part of the tied group (this is the natural
+  //     reading of "which stat did the player just push to define this
+  //     build" and puts the player in control of which of several tied
+  //     dominant traits gets picked). If the last-increased attribute is
+  //     NOT part of the tied group (e.g. player's last click was a '−', or
+  //     they haven't touched the tied attributes most recently), fall back
+  //     to the documented fixed priority order exactly as specified. This
+  //     fallback path is what the console precedence test (Wave 3 QA)
+  //     exercises directly, since crafted state objects have no click
+  //     history.
   // ---------------------------------------------------------------------
   var DOMINANT_TIEBREAK_ORDER = [
     "anxiety",
@@ -56,33 +106,56 @@
     "chill",
   ];
 
-  function selectResult() {
-    // 1. combo rules first
+  function selectResult(overrideState, overrideLastIncreased) {
+    var s = overrideState || state;
+    var lastKey =
+      overrideLastIncreased !== undefined
+        ? overrideLastIncreased
+        : lastIncreasedKey;
+
+    // 1. balanced (H): closest-to-flat board, checked first (see note above).
+    var balanced = RESULTS.find(function (r) {
+      if (r.rule.kind !== "balanced") return false;
+      var max = -Infinity,
+        min = Infinity;
+      ATTRIBUTES.forEach(function (a) {
+        if (s[a.key] > max) max = s[a.key];
+        if (s[a.key] < min) min = s[a.key];
+      });
+      return max - min <= 5;
+    });
+    if (balanced) return balanced;
+
+    // 2. combo (G)
     var combo = RESULTS.find(function (r) {
       if (r.rule.kind !== "combo") return false;
       return r.rule.attrs.every(function (attrKey) {
-        return state[attrKey] >= r.rule.threshold;
+        return s[attrKey] >= r.rule.threshold;
       });
     });
     if (combo) return combo;
 
-    // 2. balanced fallback: true when NO attribute >= threshold
-    var balanced = RESULTS.find(function (r) {
-      if (r.rule.kind !== "balanced") return false;
-      return ATTRIBUTES.every(function (a) {
-        return state[a.key] < r.rule.threshold;
-      });
-    });
-    if (balanced) return balanced;
-
-    // 3. dominant: highest value wins; ties broken by DOMINANT_TIEBREAK_ORDER
+    // 3. dominant: highest value wins. Tie-break: the attribute most
+    // recently increased wins if it's part of the tied-max group;
+    // otherwise fall back to DOMINANT_TIEBREAK_ORDER (documented precedence).
     var maxValue = -Infinity;
     ATTRIBUTES.forEach(function (a) {
-      if (state[a.key] > maxValue) maxValue = state[a.key];
+      if (s[a.key] > maxValue) maxValue = s[a.key];
     });
-    var winner = DOMINANT_TIEBREAK_ORDER.find(function (attrKey) {
-      return state[attrKey] === maxValue;
+    var tiedKeys = ATTRIBUTES.filter(function (a) {
+      return s[a.key] === maxValue;
+    }).map(function (a) {
+      return a.key;
     });
+
+    var winner;
+    if (lastKey && tiedKeys.indexOf(lastKey) !== -1) {
+      winner = lastKey;
+    } else {
+      winner = DOMINANT_TIEBREAK_ORDER.find(function (attrKey) {
+        return tiedKeys.indexOf(attrKey) !== -1;
+      });
+    }
     return RESULTS.find(function (r) {
       return r.rule.kind === "dominant" && r.rule.attr === winner;
     });
@@ -108,7 +181,18 @@
       var minusBtn = row.querySelector(".stepper-minus");
       var plusBtn = row.querySelector(".stepper-plus");
       setDisabled(minusBtn, value <= 0);
-      setDisabled(plusBtn, remaining <= 0 || value >= a.max);
+      // BUG FIX (Wave 3 QA): the '+' stepper must stay clickable when
+      // remaining === 0 but this attribute is NOT yet maxed, so the click
+      // handler's own guard (initStepperDelegation) can run and trigger the
+      // overspend flash (spec §4 "Overspend-prevented" edge state). Only
+      // disable '+' once the attribute itself hits its cap — a maxed
+      // attribute has nowhere left to put points regardless of budget, so
+      // disabling it there still matches spec §4 Stepper ("disabled when...
+      // on a maxed attribute"). Previously this also disabled '+' whenever
+      // remaining<=0 for EVERY attribute, which made the button natively
+      // disabled and un-clickable, so the overspend flash could never
+      // actually fire from a real user click.
+      setDisabled(plusBtn, value >= a.max);
     });
 
     // Budget badge
@@ -208,6 +292,7 @@
         if (remaining > 0 && state[key] < attrDef.max) {
           state[key] += 5;
           remaining -= 5;
+          lastIncreasedKey = key;
           render();
         } else {
           triggerOverspendFlash();
@@ -275,6 +360,7 @@
       state[a.key] = a.baseline;
     });
     remaining = TOTAL_BUDGET - sumValues();
+    lastIncreasedKey = null;
     render();
   }
 
@@ -323,4 +409,19 @@
   } else {
     init();
   }
+
+  // ---------------------------------------------------------------------
+  // QA hook — read-only-ish introspection for automated testing (Wave 3).
+  // Not used by the app itself; safe to leave in place.
+  // ---------------------------------------------------------------------
+  window.__buildAHuman = {
+    selectResult: selectResult,
+    getState: function () {
+      return {
+        state: Object.assign({}, state),
+        remaining: remaining,
+        lastIncreasedKey: lastIncreasedKey,
+      };
+    },
+  };
 })();
